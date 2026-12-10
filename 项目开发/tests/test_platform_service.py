@@ -51,10 +51,13 @@ class PublicSiteTests(unittest.TestCase):
 
     def test_public_site_uses_relative_github_pages_paths(self):
         html = (PROJECT_ROOT / "site" / "index.html").read_text(encoding="utf-8")
+        script = (PROJECT_ROOT / "site" / "app.js").read_text(encoding="utf-8")
         self.assertNotIn('href="/', html)
         self.assertNotIn('src="/', html)
-        self.assertIn('src="./app.js?v=6"', html)
-        self.assertIn('href="./styles.css?v=6"', html)
+        self.assertIn('src="./app.js?v=7"', html)
+        self.assertIn('href="./styles.css?v=7"', html)
+        self.assertIn("v2.rawPathScore", script)
+        self.assertNotIn("v2.score", script)
 
 
 class PlatformServiceTests(unittest.TestCase):

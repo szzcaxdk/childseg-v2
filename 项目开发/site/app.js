@@ -1,4 +1,4 @@
-import { V2Engine, projectPos } from "./v2-engine.js?v=6";
+import { V2Engine, projectPos } from "./v2-engine.js?v=7";
 
 const EXPECTED_MODEL_SHA256 =
   "4e583348cf2c4481ecb5cf9987305b58124a5a4a3b58ab7fad4dab53dc803a0d";
@@ -357,7 +357,7 @@ function renderResults(
       makeModelRow(
         "v2 · 浏览器本地",
         v2.tokens,
-        `路径分值 ${v2.score.toFixed(2)}`,
+        `路径分值 ${v2.rawPathScore.toFixed(2)}`,
         { unknownTokens: v2.unknownTokens }
       )
     );
@@ -563,7 +563,7 @@ function collectRows() {
       text: row.text,
       model_tokens: row.v2.tokens,
       model_unknown_tokens: row.v2.unknownTokens,
-      model_raw_path_score: row.v2.score,
+      model_raw_path_score: row.v2.rawPathScore,
       model_reliability: {
         code: row.v2.reliability.code,
         label: row.v2.reliability.label,
