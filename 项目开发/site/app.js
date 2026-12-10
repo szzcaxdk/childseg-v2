@@ -1,4 +1,4 @@
-import { V2Engine, projectPos } from "./v2-engine.js?v=5";
+import { V2Engine, projectPos } from "./v2-engine.js?v=6";
 
 const EXPECTED_MODEL_SHA256 =
   "4e583348cf2c4481ecb5cf9987305b58124a5a4a3b58ab7fad4dab53dc803a0d";
@@ -106,10 +106,8 @@ function setStatus(message, tone = "") {
   elements.status.className = `status ${tone}`.trim();
 }
 
-function nextPaint() {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(resolve));
-  });
+function yieldToBrowser() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function inputType() {
@@ -1010,10 +1008,17 @@ async function runAnalysis() {
   elements.exportBar.hidden = true;
   elements.copyButton.disabled = true;
   setStatus(wantsExternal ? "正在运行 v2，并等待外部模型…" : "正在运行浏览器本地 v2…");
-  await nextPaint();
+  await yieldToBrowser();
 
   const v2Started = performance.now();
-  const v2Rows = texts.map((text) => ({ text, ...engine.analyze(text) }));
+  let v2Rows;
+  try {
+    v2Rows = texts.map((text) => ({ text, ...engine.analyze(text) }));
+  } catch (error) {
+    elements.segmentButton.disabled = false;
+    setStatus(`v2 解码失败：${error.message || "未知错误"}`, "error");
+    return;
+  }
   const v2DurationMs = performance.now() - v2Started;
   let externalResult = null;
   let externalError = null;
@@ -1040,9 +1045,15 @@ async function runAnalysis() {
   }
   if (sequence !== runSequence) return;
 
-  await nextPaint();
+  await yieldToBrowser();
   const renderStarted = performance.now();
-  renderResults(v2Rows, externalResult, null, v2DurationMs);
+  try {
+    renderResults(v2Rows, externalResult, null, v2DurationMs);
+  } catch (error) {
+    elements.segmentButton.disabled = false;
+    setStatus(`v2 已完成，但结果渲染失败：${error.message || "未知错误"}`, "error");
+    return;
+  }
   const renderDurationMs = performance.now() - renderStarted;
   elements.resultSummary.textContent +=
     ` 结果渲染 ${renderDurationMs.toFixed(1)} ms。`;
