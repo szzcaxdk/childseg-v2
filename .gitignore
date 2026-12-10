@@ -1,0 +1,45 @@
+# Data and private materials
+/data/raw/
+/data/interim/
+/data/transcripts/
+/data/annotations/
+/data/manifests/
+/data/private/
+
+# Models and experiment outputs
+/models/
+/项目开发/data/private/
+/项目开发/models/
+/项目开发/out/
+/项目开发/tmp/
+/项目开发/examples/pilot/
+/outputs/
+/out/
+/tmp/
+/models/
+
+# Confidential source materials and generated documents
+/我传给你的入口/
+/输出给我的/
+/codex-cost-statusline/
+/金标准-v1.0/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+
+# Local model endpoint configuration must not contain keys
+/项目开发/config/*.local.json
+/项目开发/config/*.secret.json
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在浏览器本地运行的儿童话语分词与人工复核工具，可选接入自己的模型。">
+  <meta name="theme-color" content="#173c3d">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'">
+  <title>儿童话语分词工作台 · v2</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">ChildSeg · 浏览器本地推理</p>
+      <h1>儿童话语分词工作台</h1>
+      <p class="lead">
+        打开网页即可使用 v2。默认所有文本只在本机浏览器中处理，不需要安装 Python，
+        也不需要提供 API Key。
+      </p>
+      <div class="hero-actions">
+        <a class="button primary" href="#workspace">开始分词</a>
+        <a class="button ghost" href="#model-settings">接入自己的模型</a>
+      </div>
+    </div>
+    <div class="hero-metrics" aria-label="v2 固定儿童留出指标">
+      <div><strong>0.955</strong><span>边界 F1</span></div>
+      <div><strong>74.7%</strong><span>整句完全正确</span></div>
+      <div><strong>0</strong><span>默认上传文本</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section id="workspace" class="panel input-panel">
+      <div class="section-heading">
+        <div>
+          <p class="step">01 · 输入</p>
+          <h2>粘贴对话或一句独立话语</h2>
+        </div>
+        <span id="lineCount" class="pill">0 条话语</span>
+      </div>
+
+      <div class="choice-grid" role="radiogroup" aria-label="输入方式">
+        <label class="choice">
+          <input type="radio" name="inputType" value="conversation" checked>
+          <span><strong>对话</strong><small>每行一条话语</small></span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="inputType" value="utterance">
+          <span><strong>独立话语</strong><small>整段作为一句</small></span>
+        </label>
+      </div>
+
+      <div class="label-row">
+        <label for="sourceText">原始文本</label>
+        <div class="inline-actions">
+          <button id="sampleButton" class="text-button" type="button">填入示例</button>
+          <button id="clearButton" class="text-button" type="button">清空</button>
+        </div>
+      </div>
+      <textarea id="sourceText" rows="10" spellcheck="false"
+                placeholder="示例：&#10;我想吃苹果&#10;小火箭在哪里"></textarea>
+      <p class="field-note">
+        v2 在浏览器中运行，不把文本发送到本项目的服务器。对话模式逐句评分，不使用跨句上下文。
+      </p>
+
+      <div class="run-row">
+        <label class="toggle">
+          <input id="externalMode" type="checkbox">
+          <span>
+            <strong>同时对照我自己的模型</strong>
+            <small>需要填写 Key，并明确同意发送本次文本</small>
+          </span>
+        </label>
+        <button id="segmentButton" class="button primary run-button" type="button" disabled>
+          正在加载 v2…
+        </button>
+      </div>
+      <label id="consentWrap" class="consent" hidden>
+        <input id="externalConsent" type="checkbox">
+        <span>我确认本次文本可以发送给下方配置的外部模型。该模型不是本项目运营的服务。</span>
+      </label>
+      <p id="status" class="status" role="status" aria-live="polite">正在加载本地 v2 模型…</p>
+    </section>
+
+    <aside class="panel model-panel" aria-labelledby="modelTitle">
+      <div class="section-heading">
+        <div>
+          <p class="step">运行模型</p>
+          <h2 id="modelTitle">本地 v2</h2>
+        </div>
+        <span id="modelBadge" class="badge warning">加载中</span>
+      </div>
+      <div id="modelStatus" class="model-status">正在校验模型文件…</div>
+      <dl class="facts">
+        <div><dt>模型</dt><dd>词一元 + 未知词长度先验</dd></div>
+        <div><dt>训练范围</dt><dd>3 名儿童 · 585 条话语 · 3597 个词项</dd></div>
+        <div><dt>模型指纹</dt><dd><code id="modelHash">—</code></dd></div>
+        <div><dt>外部模型</dt><dd id="externalStatus">未启用</dd></div>
+      </dl>
+      <div class="note">
+        <strong>“正确率”不是本句概率</strong>
+        <p>指标来自固定儿童留出评价。单个句子的原始路径分值不能当作置信概率。</p>
+      </div>
+      <div class="note warning-note">
+        <strong>未登录词必须复核</strong>
+        <p>当 v2 输出含训练词表未登录词时，本页会明确标红并提醒人工确认。</p>
+      </div>
+    </aside>
+
+    <section id="model-settings" class="panel settings-panel">
+      <details>
+        <summary>
+          <span>
+            <span class="step">02 · 可选</span>
+            <strong>接入自己的模型</strong>
+          </span>
+          <span class="summary-note">Key 默认只留在当前页面内存中</span>
+        </summary>
+        <div class="settings-body">
+          <div class="security-callout">
+            <strong>关于 Key</strong>
+            <p>
+              页面不会把 Key 写入仓库或导出文件。默认刷新或关闭页面即清除。
+              浏览器会直接连接你填写的模型服务，本网站没有接收 Key 的服务器。
+              少数服务不允许浏览器跨域请求，需要你填写自己的中转地址。
+            </p>
+          </div>
+
+          <div class="settings-grid">
+            <label>
+              <span>服务预设</span>
+              <select id="providerPreset">
+                <option value="ecnu">ECNU</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="openai">OpenAI</option>
+                <option value="custom">自定义兼容接口</option>
+              </select>
+            </label>
+            <label>
+              <span>接口协议</span>
+              <select id="providerProtocol">
+                <option value="responses">Responses</option>
+                <option value="chat_completions">Chat Completions</option>
+                <option value="ollama_chat">Ollama Chat</option>
+              </select>
+            </label>
+            <label class="wide">
+              <span>API 基础地址</span>
+              <input id="providerBaseUrl" type="url" autocomplete="off"
+                     placeholder="https://…/v1">
+            </label>
+            <label>
+              <span>模型名称</span>
+              <input id="providerModel" type="text" autocomplete="off"
+                     placeholder="模型 ID">
+            </label>
+            <label>
+              <span>API Key</span>
+              <span class="password-wrap">
+                <input id="providerKey" type="password" autocomplete="off"
+                       spellcheck="false" placeholder="sk-…（本地模型可留空）">
+                <button id="toggleKeyButton" class="text-button" type="button">显示</button>
+              </span>
+            </label>
+            <label class="wide">
+              <span>可选中转地址</span>
+              <input id="providerProxy" type="url" autocomplete="off"
+                     placeholder="仅在该模型不支持浏览器跨域时填写">
+            </label>
+          </div>
+
+          <label class="remember-key">
+            <input id="rememberKey" type="checkbox">
+            <span>在当前标签页中记住 Key，关闭标签页后自动清除</span>
+          </label>
+          <div class="settings-actions">
+            <button id="testModelButton" class="button secondary" type="button">
+              测试接口（会调用一次）
+            </button>
+            <span class="fine-print">测试使用合成句“妈妈喜欢巧克力”，不使用上方文本。</span>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel results-panel" aria-labelledby="resultTitle">
+      <div class="section-heading">
+        <div>
+          <p class="step">03 · 复核</p>
+          <h2 id="resultTitle">分词结果与人工修订</h2>
+        </div>
+        <div class="result-actions">
+          <button id="importButton" class="button secondary" type="button">导入项目</button>
+          <input id="importFile" type="file" accept=".json,application/json" hidden>
+          <button id="copyButton" class="button secondary" type="button" disabled>复制结果</button>
+        </div>
+      </div>
+
+      <div id="resultSummary" class="result-summary" hidden></div>
+      <div id="results" class="results">
+        <p class="empty">运行后会在这里显示逐句结果。无 Key 也可以直接使用 v2。</p>
+      </div>
+
+      <div id="exportBar" class="export-bar" hidden>
+        <div>
+          <strong>跨设备迁移</strong>
+          <p>导出后可在另一台设备导入；文件会包含当前原文与人工修订。</p>
+        </div>
+        <div class="export-actions">
+          <button id="exportJsonButton" class="button primary" type="button">导出 JSON</button>
+          <button id="exportCsvButton" class="button secondary" type="button">导出 CSV</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel boundary-panel">
+      <p class="step">使用边界</p>
+      <h2>方便使用，也保留必要的谨慎</h2>
+      <div class="boundary-grid">
+        <div><strong>本机优先</strong><p>默认 v2 推理在当前浏览器完成，项目方看不到输入。</p></div>
+        <div><strong>外发可控</strong><p>外部模型只在勾选确认后调用，失败时不会伪造结果。</p></div>
+        <div><strong>必须复核</strong><p>自动分词是研究辅助，不构成临床诊断、筛查或治疗建议。</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>v2 儿童留出评价：边界 F1 0.955，整句完全正确率 74.7% · gold-v1.0</p>
+    <p>词性仅在外接模型返回时展示，尚无独立冻结词性金标准，不报告词性准确率。</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
