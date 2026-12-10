@@ -1,4 +1,4 @@
-const CACHE_NAME = "childseg-v2-2026-12-10-r2";
+const CACHE_NAME = "childseg-v2-2026-12-10-r3";
 const APP_SHELL = [
   "./",
   "./index.html",

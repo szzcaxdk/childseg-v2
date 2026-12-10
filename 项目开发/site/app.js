@@ -319,6 +319,7 @@ function renderResults(
     createdAt: new Date().toISOString(),
   };
   elements.results.replaceChildren();
+  const resultsFragment = document.createDocumentFragment();
 
   let reviewRequired = 0;
   v2Rows.forEach((v2, index) => {
@@ -512,7 +513,7 @@ function renderResults(
       reviewLabel,
       editState
     );
-    elements.results.appendChild(article);
+    resultsFragment.appendChild(article);
 
     currentProject.rows.push({
       index,
@@ -523,6 +524,7 @@ function renderResults(
       reviewRequired: needsReview,
     });
   });
+  elements.results.appendChild(resultsFragment);
 
   const externalCount = externalResult
     ? externalResult.utterances.filter((row) => row.status === "succeeded").length
