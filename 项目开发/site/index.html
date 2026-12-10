@@ -12,9 +12,11 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="preload" href="./v2-model.json" as="fetch" crossorigin>
-  <link rel="modulepreload" href="./app.js?v=7">
-  <link rel="modulepreload" href="./v2-engine.js?v=7">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="preload" href="./v2-pos-model.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="./app.js?v=8">
+  <link rel="modulepreload" href="./v2-engine.js?v=8">
+  <link rel="modulepreload" href="./pos-tagger.js?v=8">
+  <link rel="stylesheet" href="./styles.css?v=8">
 </head>
 <body>
   <header class="hero">
@@ -22,8 +24,8 @@
       <p class="eyebrow">ChildSeg · 浏览器本地推理</p>
       <h1>儿童话语分词工作台</h1>
       <p class="lead">
-        打开网页即可使用 v2。默认所有文本只在本机浏览器中处理，不需要安装 Python，
-        也不需要提供 API Key。
+        打开网页即可使用 v2 分词与词性建议。所有文本默认只在本机浏览器中处理，
+        不需要安装 Python，也不需要提供 API Key。
       </p>
       <div class="hero-actions">
         <a class="button primary" href="#workspace">开始分词</a>
@@ -94,7 +96,7 @@
       <div class="section-heading">
         <div>
           <p class="step">运行模型</p>
-          <h2 id="modelTitle">本地 v2</h2>
+          <h2 id="modelTitle">本地 v2 分词 + 词性建议</h2>
         </div>
         <span id="modelBadge" class="badge warning">加载中</span>
       </div>
@@ -102,6 +104,7 @@
       <dl class="facts">
         <div><dt>模型</dt><dd>词一元 + 未知词长度先验</dd></div>
         <div><dt>训练范围</dt><dd>3 名儿童 · 585 条话语 · 3597 个词项</dd></div>
+        <div><dt>v2 词性建议</dt><dd id="posModelStatus">正在加载…</dd></div>
         <div><dt>模型指纹</dt><dd><code id="modelHash">—</code></dd></div>
         <div><dt>外部模型</dt><dd id="externalStatus">未启用</dd></div>
       </dl>
@@ -233,11 +236,11 @@
   </main>
 
   <footer>
-    <p><strong>性能版 r7</strong> · 浏览器本地 v2</p>
+    <p><strong>性能版 r8</strong> · 浏览器本地 v2</p>
     <p>v2 儿童留出评价：边界 F1 0.955，整句完全正确率 74.7% · gold-v1.0</p>
-    <p>词性仅在外接模型返回时展示，尚无独立冻结词性金标准，不报告词性准确率。</p>
+    <p>v2 词性为同源参考留出的本机建议；尚无独立冻结词性金标准，低置信结果必须复核。</p>
   </footer>
 
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

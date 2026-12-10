@@ -1,7 +1,10 @@
-import { V2Engine, projectPos } from "./v2-engine.js?v=7";
+import { V2Engine, projectPos } from "./v2-engine.js?v=8";
+import { V2PosTagger } from "./pos-tagger.js?v=8";
 
 const EXPECTED_MODEL_SHA256 =
   "4e583348cf2c4481ecb5cf9987305b58124a5a4a3b58ab7fad4dab53dc803a0d";
+const EXPECTED_POS_MODEL_SHA256 =
+  "e876b7961a2424252d60ea3fdbb6d4e0183a5b8540a130d25bb01c4b32616978";
 const SETTINGS_KEY = "childseg.settings.v1";
 const SESSION_KEY = "childseg.session-key.v1";
 const POS_DEFINITIONS = {
@@ -75,6 +78,7 @@ const elements = {
   modelBadge: document.querySelector("#modelBadge"),
   modelStatus: document.querySelector("#modelStatus"),
   modelHash: document.querySelector("#modelHash"),
+  posModelStatus: document.querySelector("#posModelStatus"),
   externalStatus: document.querySelector("#externalStatus"),
   settingsPanel: document.querySelector("#model-settings"),
   providerPreset: document.querySelector("#providerPreset"),
@@ -97,7 +101,9 @@ const elements = {
 };
 
 let engine = null;
+let posTagger = null;
 let modelHash = "";
+let posModelHash = "";
 let currentProject = null;
 let runSequence = 0;
 
@@ -293,6 +299,9 @@ function mergeReviewReasons(v2, external, state) {
   if (v2.unknownTokens.length) {
     reasons.push(`v2 含未登录词：${v2.unknownTokens.join(" / ")}`);
   }
+  if (v2.posReviewRequired) {
+    reasons.push("v2 词性建议包含未见词或参考分歧");
+  }
   if (state.externalStatus === "failed") {
     reasons.push("外部模型调用失败");
   } else if (
@@ -357,8 +366,8 @@ function renderResults(
       makeModelRow(
         "v2 · 浏览器本地",
         v2.tokens,
-        `路径分值 ${v2.rawPathScore.toFixed(2)}`,
-        { unknownTokens: v2.unknownTokens }
+        `路径分值 ${v2.rawPathScore.toFixed(2)} · 含词性建议`,
+        { unknownTokens: v2.unknownTokens, pos: v2.pos }
       )
     );
 
@@ -448,7 +457,7 @@ function renderResults(
       unknownTokens: v2.unknownTokens,
       pos: external
         ? projectPos(defaultTokens, external.tokens, external.pos)
-        : [],
+        : projectPos(defaultTokens, v2.tokens, v2.pos),
     });
     preview.classList.add("preview");
 
@@ -488,7 +497,7 @@ function renderResults(
             unknownTokens: v2.unknownTokens,
             pos: external
               ? projectPos(tokens, external.tokens, external.pos)
-              : [],
+              : projectPos(tokens, v2.tokens, v2.pos),
           }).children
         );
       } catch (error) {
@@ -557,11 +566,13 @@ function collectRows() {
     const external = row.external;
     const pos = external?.status === "succeeded"
       ? projectPos(tokens, external.tokens, external.pos)
-      : [];
+      : projectPos(tokens, row.v2.tokens, row.v2.pos);
     return {
       index,
       text: row.text,
       model_tokens: row.v2.tokens,
+      model_pos: row.v2.pos,
+      model_pos_details: row.v2.posDetails,
       model_unknown_tokens: row.v2.unknownTokens,
       model_raw_path_score: row.v2.rawPathScore,
       model_reliability: {
@@ -1013,7 +1024,14 @@ async function runAnalysis() {
   const v2Started = performance.now();
   let v2Rows;
   try {
-    v2Rows = texts.map((text) => ({ text, ...engine.analyze(text) }));
+    v2Rows = texts.map((text) => {
+      const analysis = engine.analyze(text);
+      return {
+        text,
+        ...analysis,
+        ...posTagger.tagTokens(analysis.tokens),
+      };
+    });
   } catch (error) {
     elements.segmentButton.disabled = false;
     setStatus(`v2 解码失败：${error.message || "未知错误"}`, "error");
@@ -1131,7 +1149,12 @@ function importProject(payload) {
       ? imported.model_tokens
       : engine.analyze(text).tokens;
     const analysis = engine.analyze(text);
-    return { ...analysis, tokens, text };
+    return {
+      ...analysis,
+      tokens,
+      text,
+      ...posTagger.tagTokens(tokens),
+    };
   });
   renderResults(v2Rows, null, finals);
   setStatus("项目已导入；人工修订已恢复，API Key 不会从项目文件读取。", "success");
@@ -1142,26 +1165,41 @@ async function initialize() {
   updateExternalStatus();
   refreshInputState();
   try {
-    const loaded = await V2Engine.fromUrl("./v2-model.json");
+    const [loaded, loadedPos] = await Promise.all([
+      V2Engine.fromUrl("./v2-model.json"),
+      V2PosTagger.fromUrl("./v2-pos-model.json"),
+    ]);
     engine = loaded.engine;
+    posTagger = loadedPos.tagger;
     modelHash = loaded.sha256;
+    posModelHash = loadedPos.sha256;
     const hashMatches = !modelHash || modelHash === EXPECTED_MODEL_SHA256;
+    const posHashMatches =
+      !posModelHash || posModelHash === EXPECTED_POS_MODEL_SHA256;
     elements.modelHash.textContent = modelHash
       ? `${modelHash.slice(0, 16)}…`
       : EXPECTED_MODEL_SHA256.slice(0, 16) + "…";
     elements.modelHash.title = modelHash || EXPECTED_MODEL_SHA256;
-    elements.modelBadge.textContent = hashMatches ? "已就绪" : "指纹异常";
-    elements.modelBadge.className = `badge ${hashMatches ? "ready" : "error"}`;
-    elements.modelStatus.textContent = hashMatches
-      ? "v2 模型已加载并通过 SHA-256 校验。"
-      : "模型已加载，但与冻结版本的 SHA-256 不一致；请暂停使用。";
+    elements.posModelStatus.textContent =
+      `留出词项建议准确率 ` +
+      `${(posTagger.payload.evaluation.token_accuracy * 100).toFixed(1)}%`;
+    elements.posModelStatus.title =
+      "同源参考留出评估，不是独立词性金标准；未见词和参考分歧必须复核。";
+    elements.modelBadge.textContent = hashMatches && posHashMatches
+      ? "分词+词性已就绪"
+      : "指纹异常";
+    elements.modelBadge.className =
+      `badge ${hashMatches && posHashMatches ? "ready" : "error"}`;
+    elements.modelStatus.textContent = hashMatches && posHashMatches
+      ? "v2 分词与词性建议模型已加载并通过校验。"
+      : "模型已加载，但与发布版本的 SHA-256 不一致；请暂停使用。";
     elements.modelStatus.className =
-      `model-status ${hashMatches ? "ready" : "error"}`;
-    if (!hashMatches) {
-      throw new Error("v2 模型指纹与冻结版本不一致。");
+      `model-status ${hashMatches && posHashMatches ? "ready" : "error"}`;
+    if (!hashMatches || !posHashMatches) {
+      throw new Error("v2 分词或词性模型指纹与发布版本不一致。");
     }
     refreshInputState();
-    setStatus("v2 已就绪。无 Key、无上传，可直接分词。", "success");
+    setStatus("v2 分词与词性建议已就绪。无 Key、无上传。", "success");
   } catch (error) {
     elements.modelBadge.textContent = "加载失败";
     elements.modelBadge.className = "badge error";

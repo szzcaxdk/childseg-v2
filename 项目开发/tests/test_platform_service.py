@@ -54,8 +54,8 @@ class PublicSiteTests(unittest.TestCase):
         script = (PROJECT_ROOT / "site" / "app.js").read_text(encoding="utf-8")
         self.assertNotIn('href="/', html)
         self.assertNotIn('src="/', html)
-        self.assertIn('src="./app.js?v=7"', html)
-        self.assertIn('href="./styles.css?v=7"', html)
+        self.assertIn('src="./app.js?v=8"', html)
+        self.assertIn('href="./styles.css?v=8"', html)
         self.assertIn("v2.rawPathScore", script)
         self.assertNotIn("v2.score", script)
 

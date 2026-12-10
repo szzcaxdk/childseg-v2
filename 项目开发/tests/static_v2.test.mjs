@@ -4,10 +4,14 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 
 import { V2Engine, projectPos } from "../site/v2-engine.js";
+import { V2PosTagger } from "../site/pos-tagger.js";
 
 const modelUrl = new URL("../site/v2-model.json", import.meta.url);
 const modelText = await readFile(modelUrl, "utf8");
 const engine = new V2Engine(JSON.parse(modelText));
+const posModelUrl = new URL("../site/v2-pos-model.json", import.meta.url);
+const posModelText = await readFile(posModelUrl, "utf8");
+const posTagger = new V2PosTagger(JSON.parse(posModelText));
 
 test("browser model matches the frozen v2 fingerprint", () => {
   const digest = createHash("sha256").update(modelText, "utf8").digest("hex");
@@ -29,6 +33,28 @@ test("browser v2 matches Python regression examples", () => {
     assert.deepEqual(result.tokens, expected, text);
     assert.equal(result.tokens.join(""), text);
   }
+});
+
+test("v2 POS suggestions assign all tokens and flag unseen words", () => {
+  const result = posTagger.tagTokens(["妈妈", "喜欢", "巧克力"]);
+  assert.deepEqual(result.pos, ["ng", "vm", "ng"]);
+  assert.equal(result.pos.length, 3);
+
+  const unseen = posTagger.tagTokens(["小", "火箭", "在", "哪里"]);
+  assert.equal(unseen.pos.length, 4);
+  assert.equal(unseen.posDetails[1].source, "character_suggestion");
+  assert.equal(unseen.posDetails[1].review, true);
+  assert.equal(unseen.posReviewRequired, true);
+});
+
+test("v2 POS model preserves its published fingerprint", () => {
+  const digest = createHash("sha256")
+    .update(posModelText, "utf8")
+    .digest("hex");
+  assert.equal(
+    digest,
+    "e876b7961a2424252d60ea3fdbb6d4e0183a5b8540a130d25bb01c4b32616978"
+  );
 });
 
 test("unknown tokens trigger review but do not alter exact reconstruction", () => {
