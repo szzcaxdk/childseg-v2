@@ -36,6 +36,9 @@ jobs:
         with:
           path: 项目开发/site
 
+      - name: Allow Pages artifact propagation
+        run: sleep 10
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
