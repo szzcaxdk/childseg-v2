@@ -1,4 +1,4 @@
-import { V2Engine, projectPos } from "./v2-engine.js";
+import { V2Engine, projectPos } from "./v2-engine.js?v=4";
 
 const EXPECTED_MODEL_SHA256 =
   "4e583348cf2c4481ecb5cf9987305b58124a5a4a3b58ab7fad4dab53dc803a0d";
