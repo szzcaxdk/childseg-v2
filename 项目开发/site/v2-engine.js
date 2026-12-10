@@ -80,7 +80,7 @@ export class V2Engine {
   }
 
   static async fromUrl(url) {
-    const response = await fetch(url, { cache: "no-cache" });
+    const response = await fetch(url, { cache: "force-cache" });
     if (!response.ok) {
       throw new Error(`无法加载 v2 模型（HTTP ${response.status}）`);
     }
@@ -131,25 +131,34 @@ export class V2Engine {
     }
 
     const bestScores = new Array(characters.length + 1).fill(-1e100);
-    const bestTokens = new Array(characters.length + 1).fill(null);
+    const previousStart = new Array(characters.length + 1).fill(-1);
     bestScores[0] = 0;
-    bestTokens[0] = [];
 
     for (let end = 1; end <= characters.length; end += 1) {
       const longestWord = Math.min(this.maxWordLength, end);
       for (let wordLength = 1; wordLength <= longestWord; wordLength += 1) {
         const start = end - wordLength;
-        if (bestTokens[start] === null) continue;
+        if (bestScores[start] === -1e100) continue;
         const word = characters.slice(start, end).join("");
         const score = bestScores[start] + this.wordScore(word);
         if (score > bestScores[end]) {
           bestScores[end] = score;
-          bestTokens[end] = [...bestTokens[start], word];
+          previousStart[end] = start;
         }
       }
     }
 
-    const tokens = bestTokens[characters.length];
+    const tokens = [];
+    let end = characters.length;
+    while (end > 0) {
+      const start = previousStart[end];
+      if (start < 0) {
+        throw new Error("v2 输出包含无法回溯的路径");
+      }
+      tokens.push(characters.slice(start, end).join(""));
+      end = start;
+    }
+    tokens.reverse();
     if (!tokens || tokens.join("") !== text) {
       throw new Error("v2 输出无法逐字还原原文");
     }

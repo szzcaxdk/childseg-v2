@@ -300,7 +300,12 @@ function mergeReviewReasons(v2, external, state) {
   return reasons;
 }
 
-function renderResults(v2Rows, externalResult = null, importedFinals = null) {
+function renderResults(
+  v2Rows,
+  externalResult = null,
+  importedFinals = null,
+  analysisMs = null
+) {
   currentProject = {
     inputType: inputType(),
     rows: [],
@@ -521,7 +526,8 @@ function renderResults(v2Rows, externalResult = null, importedFinals = null) {
     `共 ${v2Rows.length} 条话语；${reviewRequired} 条需要复核。` +
     (externalResult
       ? ` 外部模型成功 ${externalCount}/${v2Rows.length} 条。`
-      : " 本次未连接任何外部模型。");
+      : " 本次未连接任何外部模型。") +
+    (analysisMs === null ? "" : ` 浏览器本地 v2 解码 ${analysisMs.toFixed(1)} ms。`);
   elements.exportBar.hidden = false;
   elements.copyButton.disabled = false;
   elements.exportJsonButton.disabled = false;
@@ -997,7 +1003,9 @@ async function runAnalysis() {
   elements.copyButton.disabled = true;
   setStatus(wantsExternal ? "正在运行 v2，并等待外部模型…" : "正在运行浏览器本地 v2…");
 
+  const v2Started = performance.now();
   const v2Rows = texts.map((text) => ({ text, ...engine.analyze(text) }));
+  const v2DurationMs = performance.now() - v2Started;
   let externalResult = null;
   let externalError = null;
   if (config) {
@@ -1023,16 +1031,21 @@ async function runAnalysis() {
   }
   if (sequence !== runSequence) return;
 
-  renderResults(v2Rows, externalResult);
+  renderResults(v2Rows, externalResult, null, v2DurationMs);
   if (externalError) {
     setStatus(`v2 已完成；外部模型失败：${externalError}`, "error");
   } else if (externalResult) {
     setStatus(
-      `完成：${texts.length} 条话语，v2 与 ${externalResult.providerName} 对照已生成。`,
+      `完成：${texts.length} 条话语，v2 解码 ${v2DurationMs.toFixed(1)} ms，` +
+        `已与 ${externalResult.providerName} 生成对照。`,
       "success"
     );
   } else {
-    setStatus(`完成：${texts.length} 条话语，全部在浏览器本地处理。`, "success");
+    setStatus(
+      `完成：${texts.length} 条话语，v2 解码 ${v2DurationMs.toFixed(1)} ms，` +
+        "全部在浏览器本地处理。",
+      "success"
+    );
   }
   elements.segmentButton.disabled = false;
   elements.results.scrollIntoView({ behavior: "smooth", block: "start" });
