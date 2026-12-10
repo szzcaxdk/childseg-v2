@@ -1,5 +1,5 @@
-import { V2Engine, projectPos } from "./v2-engine.js?v=8";
-import { V2PosTagger } from "./pos-tagger.js?v=8";
+import { V2Engine, projectPos } from "./v2-engine.js?v=9";
+import { V2PosTagger } from "./pos-tagger.js?v=9";
 
 const EXPECTED_MODEL_SHA256 =
   "4e583348cf2c4481ecb5cf9987305b58124a5a4a3b58ab7fad4dab53dc803a0d";
@@ -87,6 +87,7 @@ const elements = {
   providerModel: document.querySelector("#providerModel"),
   providerKey: document.querySelector("#providerKey"),
   providerProxy: document.querySelector("#providerProxy"),
+  providerCompatibility: document.querySelector("#providerCompatibility"),
   rememberKey: document.querySelector("#rememberKey"),
   toggleKeyButton: document.querySelector("#toggleKeyButton"),
   testModelButton: document.querySelector("#testModelButton"),
@@ -209,6 +210,38 @@ function updateExternalStatus() {
   elements.externalStatus.textContent = `${provider} · ${model}`;
 }
 
+function updateProviderCompatibility() {
+  const preset = elements.providerPreset.value;
+  const hasProxy = Boolean(elements.providerProxy.value.trim());
+  elements.providerCompatibility.className = "compatibility-note";
+  if (preset === "ecnu" && !hasProxy) {
+    elements.providerCompatibility.classList.add("error");
+    elements.providerCompatibility.textContent =
+      "ECNU 不允许网页直接跨域调用。请填写自己的中转地址，或改用 OpenRouter 直连。";
+    return;
+  }
+  if (preset === "ecnu" && hasProxy) {
+    elements.providerCompatibility.classList.add("ready");
+    elements.providerCompatibility.textContent =
+      "将通过你填写的中转地址调用 ECNU。中转服务会短暂接触 Key，请只使用你信任的服务。";
+    return;
+  }
+  if (preset === "openrouter") {
+    elements.providerCompatibility.classList.add("ready");
+    elements.providerCompatibility.textContent =
+      "OpenRouter 支持浏览器直连，可使用其支持的多种模型。";
+    return;
+  }
+  if (preset === "openai") {
+    elements.providerCompatibility.classList.add("error");
+    elements.providerCompatibility.textContent =
+      "OpenAI 直连可能被浏览器跨域策略阻止；若失败，请填写自己的中转地址。";
+    return;
+  }
+  elements.providerCompatibility.textContent =
+    "兼容服务的浏览器直连能力取决于目标 API；失败时请填写自己的中转地址。";
+}
+
 function applyPreset() {
   const preset = PROVIDER_PRESETS[elements.providerPreset.value];
   elements.providerProtocol.value = preset.protocol;
@@ -217,6 +250,7 @@ function applyPreset() {
   elements.providerKey.value = "";
   sessionStorage.removeItem(SESSION_KEY);
   saveSettings();
+  updateProviderCompatibility();
 }
 
 function appendToken(container, token, options = {}) {
@@ -722,6 +756,11 @@ function providerConfig() {
   if (protocol !== "ollama_chat" && !key) {
     throw new Error("请填写 API Key，或选择无需 Key 的本机 Ollama。");
   }
+  if (elements.providerPreset.value === "ecnu" && !proxy) {
+    throw new Error(
+      "ECNU 不允许 GitHub Pages 直接跨域调用。请填写自己的中转地址，或改用 OpenRouter。"
+    );
+  }
   return { baseUrl, proxy, model, protocol, key };
 }
 
@@ -1163,6 +1202,7 @@ function importProject(payload) {
 async function initialize() {
   loadSavedSettings();
   updateExternalStatus();
+  updateProviderCompatibility();
   refreshInputState();
   try {
     const [loaded, loadedPos] = await Promise.all([
@@ -1262,6 +1302,7 @@ elements.providerProtocol.addEventListener("change", saveSettings);
 elements.providerBaseUrl.addEventListener("change", saveSettings);
 elements.providerModel.addEventListener("change", saveSettings);
 elements.providerProxy.addEventListener("change", saveSettings);
+elements.providerProxy.addEventListener("input", updateProviderCompatibility);
 elements.providerKey.addEventListener("input", persistKey);
 elements.rememberKey.addEventListener("change", () => {
   persistKey();

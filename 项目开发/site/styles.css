@@ -637,6 +637,25 @@ code {
   font-weight: 500;
 }
 
+.compatibility-note {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f1f5f4;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.compatibility-note.ready {
+  background: var(--safe-soft);
+  color: var(--safe);
+}
+
+.compatibility-note.error {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
 .remember-key input {
   accent-color: var(--accent);
 }

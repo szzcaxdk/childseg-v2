@@ -1,0 +1,6 @@
+name = "childseg-ecnu-relay"
+main = "cloudflare-worker.js"
+compatibility_date = "2026-12-10"
+
+[vars]
+ALLOWED_ORIGIN = "https://szzcaxdk.github.io"
