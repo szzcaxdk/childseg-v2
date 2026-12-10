@@ -1,10 +1,10 @@
-const CACHE_NAME = "childseg-v2-2026-12-10-r4";
+const CACHE_NAME = "childseg-v2-2026-12-10-r5";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=4",
-  "./app.js?v=4",
-  "./v2-engine.js?v=4",
+  "./styles.css?v=5",
+  "./app.js?v=5",
+  "./v2-engine.js?v=5",
   "./v2-model.json",
   "./manifest.webmanifest",
   "./icon.svg",

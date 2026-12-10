@@ -1,4 +1,4 @@
-import { V2Engine, projectPos } from "./v2-engine.js?v=4";
+import { V2Engine, projectPos } from "./v2-engine.js?v=5";
 
 const EXPECTED_MODEL_SHA256 =
   "4e583348cf2c4481ecb5cf9987305b58124a5a4a3b58ab7fad4dab53dc803a0d";
@@ -1161,8 +1161,23 @@ async function initialize() {
     setStatus(error.message, "error");
   }
 
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.unregister())
+      .catch(() => {});
+    if ("caches" in globalThis) {
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith("childseg-"))
+              .map((key) => caches.delete(key))
+          )
+        )
+        .catch(() => {});
+    }
   }
 }
 

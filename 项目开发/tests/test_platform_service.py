@@ -53,8 +53,8 @@ class PublicSiteTests(unittest.TestCase):
         html = (PROJECT_ROOT / "site" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('href="/', html)
         self.assertNotIn('src="/', html)
-        self.assertIn('src="./app.js?v=4"', html)
-        self.assertIn('href="./styles.css?v=4"', html)
+        self.assertIn('src="./app.js?v=5"', html)
+        self.assertIn('href="./styles.css?v=5"', html)
 
 
 class PlatformServiceTests(unittest.TestCase):
