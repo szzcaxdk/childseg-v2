@@ -106,6 +106,12 @@ function setStatus(message, tone = "") {
   elements.status.className = `status ${tone}`.trim();
 }
 
+function nextPaint() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  });
+}
+
 function inputType() {
   return document.querySelector('input[name="inputType"]:checked').value;
 }
@@ -1002,6 +1008,7 @@ async function runAnalysis() {
   elements.exportBar.hidden = true;
   elements.copyButton.disabled = true;
   setStatus(wantsExternal ? "正在运行 v2，并等待外部模型…" : "正在运行浏览器本地 v2…");
+  await nextPaint();
 
   const v2Started = performance.now();
   const v2Rows = texts.map((text) => ({ text, ...engine.analyze(text) }));
@@ -1031,7 +1038,12 @@ async function runAnalysis() {
   }
   if (sequence !== runSequence) return;
 
+  await nextPaint();
+  const renderStarted = performance.now();
   renderResults(v2Rows, externalResult, null, v2DurationMs);
+  const renderDurationMs = performance.now() - renderStarted;
+  elements.resultSummary.textContent +=
+    ` 结果渲染 ${renderDurationMs.toFixed(1)} ms。`;
   if (externalError) {
     setStatus(`v2 已完成；外部模型失败：${externalError}`, "error");
   } else if (externalResult) {
@@ -1048,7 +1060,7 @@ async function runAnalysis() {
     );
   }
   elements.segmentButton.disabled = false;
-  elements.results.scrollIntoView({ behavior: "smooth", block: "start" });
+  elements.results.scrollIntoView({ behavior: "auto", block: "start" });
 }
 
 async function testModel() {
